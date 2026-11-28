@@ -10,8 +10,12 @@ import urllib.request
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from ffmpeg_edit import load_clip_words, caption_lines_at
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
-FONTS_DIR = os.path.join(ROOT, "fonts")
+import sys
+_frozen = getattr(sys, "frozen", False)
+BASE_DIR = os.path.dirname(sys.executable) if _frozen else os.path.dirname(os.path.abspath(__file__))
+ASSETS_DIR = getattr(sys, "_MEIPASS", BASE_DIR) if _frozen else os.path.dirname(os.path.abspath(__file__))
+ROOT = ASSETS_DIR
+FONTS_DIR = os.path.join(ASSETS_DIR, "fonts")
 CAP_FONT = os.path.join(FONTS_DIR, "BebasNeue-Regular.ttf")
 HOOK_FONT = os.path.join(FONTS_DIR, "Anton-Regular.ttf")
 

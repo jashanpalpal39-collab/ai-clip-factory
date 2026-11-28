@@ -7,10 +7,23 @@ import sys
 import threading
 import time
 import uuid
+import webbrowser
 
 from flask import Flask, jsonify, request, send_from_directory, send_file
 
 import phone_pipeline
+import premium
+
+_frozen = getattr(sys, "frozen", False)
+ASSETS_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))) if _frozen else os.path.dirname(os.path.abspath(__file__))
+BASE_DIR = os.path.dirname(sys.executable) if _frozen else os.path.dirname(os.path.abspath(__file__))
+
+# Make bundled ffmpeg/ffprobe (shipped next to the exe) visible to subprocess calls
+for _sub in ("ffmpeg", "ffmpeg\\bin", "bin"):
+    _p = os.path.join(BASE_DIR, _sub)
+    if os.path.isdir(_p):
+        os.environ["PATH"] = _p + os.pathsep + os.environ.get("PATH", "")
+        break
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024 * 1024  # 8 GB uploads
@@ -20,7 +33,7 @@ UPLOAD_LOCK = threading.Lock()
 
 @app.route("/")
 def index():
-    return send_file(os.path.join(os.path.dirname(__file__), "static", "index.html"))
+    return send_file(os.path.join(ASSETS_DIR, "static", "index.html"))
 
 
 @app.route("/api/upload", methods=["POST"])
@@ -34,7 +47,7 @@ def upload():
     ext = os.path.splitext(f.filename)[1] or ".mp4"
     src = os.path.join(job_dir, "source" + ext)
     f.save(src)
-    notes = request.form.get("notes", "")
+    notes = _notes()
     phone_pipeline.start_job(src, job_id, notes, _num_clips())
     return jsonify({"id": job_id})
 
@@ -48,9 +61,26 @@ def _ytdlp_cmd():
 def _num_clips():
     try:
         n = int(request.form.get("num_clips") or 0)
-        return n if 1 <= n <= 12 else None
+        return premium.clamp_clips(n) if n else None
     except Exception:
         return None
+
+
+def _notes():
+    return premium.allow_notes(request.form.get("notes", ""))
+
+
+@app.route("/api/premium")
+def premium_status():
+    return jsonify({"premium": premium.is_premium(), "features": premium.LOCKED_FEATURES})
+
+
+@app.route("/api/unlock", methods=["POST"])
+def unlock():
+    key = (request.form.get("key") or request.json.get("key", "") if request.is_json else request.form.get("key") or "").strip()
+    if premium.unlock(key):
+        return jsonify({"ok": True})
+    return jsonify({"error": "invalid key"}), 403
 
 
 def download_worker(job_id, url, notes, num_clips=None):
@@ -91,7 +121,7 @@ def download():
         return jsonify({"error": "no URL provided"}), 400
     job_id = uuid.uuid4().hex[:12]
     phone_pipeline.JOBS[job_id] = {"id": job_id, "stage": "queued", "detail": "", "error": None, "results": []}
-    notes = request.form.get("notes", "")
+    notes = _notes()
     nc = _num_clips()
     threading.Thread(target=download_worker, args=(job_id, url, notes, nc), daemon=True).start()
     return jsonify({"id": job_id})
@@ -115,6 +145,8 @@ def files(job_id, fn):
 
 @app.route("/api/zip/<job_id>")
 def download_zip(job_id):
+    if not premium.is_premium():
+        return jsonify({"error": "ZIP download is a premium feature — unlock with a key"}), 403
     import io
     import zipfile
     job_dir = os.path.join(phone_pipeline.JOBS_DIR, job_id)
@@ -144,7 +176,7 @@ def metadata(job_id, name):
 if __name__ == "__main__":
     port = 5000
     host = socket.gethostbyname(socket.gethostname())
-    print(f"\n  Phone clipper running!")
-    print(f"  On this PC:   http://localhost:{port}")
-    print(f"  On your phone (same WiFi): http://{host}:{port}\n")
+    print(f"\n  AI Clip Factory running!")
+    print(f"  On this PC:   http://localhost:{port}\n")
+    threading.Timer(1.2, lambda: webbrowser.open(f"http://localhost:{port}")).start()
     app.run(host="0.0.0.0", port=port, threaded=True)

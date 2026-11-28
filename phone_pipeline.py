@@ -7,8 +7,13 @@ import subprocess
 import sys
 import threading
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
-JOBS_DIR = os.path.join(ROOT, "phone_jobs")
+import premium
+
+_frozen = getattr(sys, "frozen", False)
+BASE_DIR = os.path.dirname(sys.executable) if _frozen else os.path.dirname(os.path.abspath(__file__))
+ASSETS_DIR = getattr(sys, "_MEIPASS", BASE_DIR) if _frozen else os.path.dirname(os.path.abspath(__file__))
+ROOT = ASSETS_DIR
+JOBS_DIR = os.path.join(BASE_DIR, "phone_jobs")
 CLIP_COUNT = int(os.environ.get("CLIP_COUNT", "6"))
 WINDOW_LEN = float(os.environ.get("WINDOW_LEN", "45"))
 WINDOW_STEP = float(os.environ.get("WINDOW_STEP", "10"))
@@ -419,7 +424,7 @@ def groq_select(segments, max_clips=6, notes=""):
 
 
 def process_job(job_id, src_path, job, notes="", num_clips=None):
-    n_clips = int(num_clips) if num_clips else CLIP_COUNT
+    n_clips = premium.clamp_clips(num_clips) if num_clips else (3 if not premium.is_premium() else CLIP_COUNT)
     job_dir = os.path.join(JOBS_DIR, job_id)
     clips_dir = os.path.join(job_dir, "clips")
     thumbs_dir = os.path.join(job_dir, "thumbnails")
@@ -527,8 +532,8 @@ def process_job(job_id, src_path, job, notes="", num_clips=None):
                 "punch_times": ai_punch or [dur * 0.45, max(0.0, dur - 5.0)],
                 "zoom_strength": 1.0,
                 "hook": hook,
-                "style": (gm.get("style") or "follow"),
-                "layout": (gm.get("layout") or "crop"),
+                "style": (gm.get("style") or "follow") if premium.is_premium() else "follow",
+                "layout": premium.allow_layout(gm.get("layout")),
                 "emoji": (gm.get("emoji") or "").strip(),
                 "broll": gm.get("broll") or [],
             }
@@ -556,7 +561,7 @@ def process_job(job_id, src_path, job, notes="", num_clips=None):
                 ff_cfg = dict(cfg)
                 ff_cfg["source_start"] = start
                 face_kfs = None
-                gkey = gemini_api_key()
+                gkey = gemini_api_key() if premium.is_premium() else None
                 if gkey and dur < 120 and ff_cfg.get("style") != "static":
                     try:
                         set_stage(job, f"face tracking clip {i}/{len(windows)}")
@@ -571,7 +576,7 @@ def process_job(job_id, src_path, job, notes="", num_clips=None):
                 broll_files = []
                 try:
                     import pexels_broll
-                    if pexels_broll.pexels_key() and ff_cfg.get("broll"):
+                    if premium.is_premium() and pexels_broll.pexels_key() and ff_cfg.get("broll"):
                         bp = os.path.join(job_dir, f"broll_{i}.mp4")
                         if pexels_broll.download_broll(ff_cfg["broll"][0], bp):
                             broll_files = [bp]

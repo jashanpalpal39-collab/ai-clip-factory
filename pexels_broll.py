@@ -4,14 +4,18 @@ import os
 import urllib.parse
 import urllib.request
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
+import sys
+_frozen = getattr(sys, "frozen", False)
+BASE_DIR = os.path.dirname(sys.executable) if _frozen else os.path.dirname(os.path.abspath(__file__))
+ASSETS_DIR = getattr(sys, "_MEIPASS", BASE_DIR) if _frozen else os.path.dirname(os.path.abspath(__file__))
+ROOT = ASSETS_DIR
 
 
 def pexels_key():
     key = os.environ.get("PEXELS_API_KEY", "").strip()
     if not key:
         for p in (os.path.expanduser("~/clipper/pexels_key"), os.path.expanduser("~/.pexels_key"),
-                  os.path.join(ROOT, "pexels_key")):
+                  os.path.join(ROOT, "pexels_key"), os.path.join(BASE_DIR, "pexels_key")):
             try:
                 key = open(p).read().strip()
                 if key:

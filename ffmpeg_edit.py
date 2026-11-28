@@ -115,7 +115,10 @@ def edit_clip_ffmpeg(cfg, words, out_path):
     clip_words = [w for w in words if w["end"] >= cfg["source_start"] and w["start"] <= cfg["source_start"] + dur]
     captions = load_clip_words(clip_words, cfg["source_start"], cfg["source_start"] + dur + 0.5)
     ass_path = out_path + ".ass"
-    fonts_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
+    import sys
+    _frozen = getattr(sys, "frozen", False)
+    _assets = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))) if _frozen else os.path.dirname(os.path.abspath(__file__))
+    fonts_dir = os.path.join(_assets, "fonts")
     if not os.path.isdir(fonts_dir):
         fonts_dir = None
     build_ass(captions, dur, cfg.get("hook", ""), cfg.get("keywords", set()), ass_path, fonts_dir)
