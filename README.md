@@ -16,7 +16,13 @@ Turn long videos into captioned 9:16 shorts with AI-picked moments, titles, hook
 - **YouTube link OR file upload**, choose 1–12 clips, custom editing notes ("podcast style", "fast cuts")
 - **Download all as ZIP**
 
-## Quick start (Windows / Linux / Mac)
+## Download the app (Windows)
+
+**[⬇ Download AIClipFactory-Windows.zip](https://github.com/jashanpalpal39-collab/ai-clip-factory/releases/download/v1.0.0/AIClipFactory-Windows.zip)**
+
+Extract the zip → double-click `AIClipFactory.exe` → the clipper opens in your browser automatically. No Python install needed.
+
+## Quick start (from source)
 
 ```bash
 pip install flask pillow
