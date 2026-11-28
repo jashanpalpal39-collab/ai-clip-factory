@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone Clipper</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, Segoe UI, Roboto, sans-serif; background: #0f0f13; color: #eee; min-height: 100vh; padding: 20px; }
+  h1 { font-size: 1.4rem; margin-bottom: 4px; }
+  .sub { color: #999; font-size: .85rem; margin-bottom: 20px; }
+  .card { background: #1a1a22; border-radius: 14px; padding: 20px; margin-bottom: 16px; }
+  input[type=file] { width: 100%; margin: 12px 0; }
+  button { width: 100%; padding: 14px; font-size: 1rem; font-weight: 700; border: 0; border-radius: 10px; background: #6c5ce7; color: #fff; }
+  button:disabled { background: #444; }
+  #status { display: none; margin-top: 16px; }
+  #bar { height: 10px; background: #333; border-radius: 5px; overflow: hidden; margin: 10px 0; }
+  #fill { height: 100%; width: 0%; background: linear-gradient(90deg,#6c5ce7,#00cec9); transition: width .4s; }
+  .stage { font-size: .95rem; }
+  .detail { color: #888; font-size: .8rem; margin-top: 4px; }
+  .clip { border-top: 1px solid #2a2a35; padding: 16px 0; }
+  .clip video { width: 100%; max-width: 320px; border-radius: 10px; background: #000; display: block; margin: 8px auto; }
+  .clip h3 { font-size: .95rem; margin-bottom: 6px; }
+  .clip a { color: #6c5ce7; font-size: .85rem; margin-right: 12px; }
+  .thumb { width: 100%; max-width: 320px; border-radius: 10px; display: block; margin: 8px auto; }
+  pre { white-space: pre-wrap; font-size: .75rem; color: #bbb; background: #12121a; padding: 10px; border-radius: 8px; margin-top: 8px; }
+  .err { color: #ff6b6b; }
+</style>
+</head>
+<body>
+<h1>Phone Clipper</h1>
+<p class="sub">Upload a long video — get captioned 9:16 clips + titles + thumbnails.</p>
+
+<div class="card">
+  <div style="font-size:.85rem;color:#aaa;margin-bottom:4px">Option 1 — paste a video link (YouTube etc.)</div>
+  <input type="text" id="vurl" placeholder="https://youtube.com/watch?v=..." style="width:100%;padding:12px;margin:6px 0 10px;border-radius:10px;border:1px solid #333;background:#12121a;color:#eee">
+  <button id="go2" onclick="download()" style="background:#00a86b">⬇ Download &amp; Generate Clips</button>
+  <div style="text-align:center;color:#666;margin:14px 0;font-size:.8rem">— or —</div>
+  <div style="font-size:.85rem;color:#aaa;margin-bottom:4px">Option 2 — upload a video file</div>
+  <input type="file" id="vid" accept="video/*">
+  <input type="text" id="notes" placeholder="Editing notes (optional) — e.g. podcast style, fast cuts, calm vibe" style="width:100%;padding:12px;margin:12px 0;border-radius:10px;border:1px solid #333;background:#12121a;color:#eee">
+  <div style="display:flex;gap:10px;align-items:center;margin-bottom:4px">
+    <label style="font-size:.85rem;color:#aaa;white-space:nowrap">Clips:</label>
+    <input type="number" id="nclips" value="6" min="1" max="12" style="width:70px;padding:10px;border-radius:10px;border:1px solid #333;background:#12121a;color:#eee">
+  </div>
+  <button id="go" onclick="upload()">Upload &amp; Generate Clips</button>
+</div>
+
+<div class="card" id="status">
+  <div class="stage" id="stage">Starting…</div>
+  <div class="detail" id="detail"></div>
+  <div id="bar"><div id="fill"></div></div>
+  <div id="results"></div>
+</div>
+
+<script>
+const STAGES = ["downloading video","extracting audio","transcribing","scoring clip windows","editing clip"];
+let jobId = null;
+
+async function download() {
+  const u = document.getElementById('vurl').value.trim();
+  if (!u) { alert('Paste a video link first'); return; }
+  document.getElementById('go2').disabled = true;
+  document.getElementById('status').style.display = 'block';
+  document.getElementById('stage').textContent = 'Starting download…';
+  const fd = new FormData();
+  fd.append('url', u);
+  fd.append('notes', document.getElementById('notes').value);
+  fd.append('num_clips', document.getElementById('nclips').value);
+  const r = await fetch('/api/download', {method:'POST', body:fd});
+  const j = await r.json();
+  if (j.error) { document.getElementById('stage').textContent = j.error; document.getElementById('go2').disabled = false; return; }
+  jobId = j.id;
+  poll();
+}
+
+async function upload() {
+  const f = document.getElementById('vid').files[0];
+  if (!f) { alert('Pick a video first'); return; }
+  document.getElementById('go').disabled = true;
+  document.getElementById('status').style.display = 'block';
+  document.getElementById('stage').textContent = 'Uploading…';
+  const fd = new FormData();
+  fd.append('video', f);
+  fd.append('notes', document.getElementById('notes').value);
+  fd.append('num_clips', document.getElementById('nclips').value);
+  const r = await fetch('/api/upload', {method:'POST', body:fd});
+  const j = await r.json();
+  if (j.error) { document.getElementById('stage').textContent = j.error; return; }
+  jobId = j.id;
+  poll();
+}
+
+async function poll() {
+  const r = await fetch('/api/status/' + jobId);
+  const j = await r.json();
+  document.getElementById('stage').textContent = j.stage || '';
+  document.getElementById('detail').textContent = j.detail || '';
+  document.getElementById('fill').style.width = j.stage === 'done' || j.stage === 'error' ? '100%' :
+    Math.min(95, (STAGES.findIndex(s => j.stage.startsWith(s)) + 1) / (STAGES.length + 1) * 100) + '%';
+  if (j.stage === 'error') {
+    document.getElementById('stage').className = 'stage err';
+    document.getElementById('stage').textContent = 'Error: ' + (j.error || 'failed');
+    return;
+  }
+  if (j.stage === 'done') { showResults(j.results || []); return; }
+  setTimeout(poll, 3000);
+}
+
+async function showResults(results) {
+  const box = document.getElementById('results');
+  box.innerHTML = '<h3 style="margin:14px 0 4px">Your clips</h3>';
+  {
+    const z = document.createElement('a');
+    z.href = '/api/zip/' + jobId;
+    z.download = '';
+    z.style.cssText = 'display:block;text-align:center;margin:10px 0;padding:12px;background:#00a86b;color:#fff;border-radius:10px;font-weight:700;text-decoration:none';
+    z.textContent = '⬇ Download ALL clips (.zip)';
+    box.appendChild(z);
+  }
+  for (const m of results) {
+    const d = document.createElement('div');
+    d.className = 'clip';
+    d.innerHTML = `
+      <h3>${m.name}</h3>
+      <div class="stage">Title: ${m.title}</div>
+      ${m.virality ? `<div class="detail" style="color:#fdcb6e">★ Virality ${m.virality}/100 ${m.layout && m.layout !== 'crop' ? '· ' + m.layout : ''}</div>` : ''}
+      <div class="detail">Thumb text: ${m.thumbnail_text}</div>
+      <video controls playsinline preload="metadata" src="/api/files/${jobId}/${encodeURIComponent(m.name)}.mp4"></video>
+      <img class="thumb" src="/api/files/${jobId}/thumbnails/${encodeURIComponent(m.name)}.jpg" onerror="this.style.display='none'">
+      <a href="/api/files/${jobId}/${encodeURIComponent(m.name)}.mp4" download>⬇ Download clip</a>
+      <a href="/api/metadata/${jobId}/${encodeURIComponent(m.name)}.txt" download>⬇ Title + description</a>
+      <a href="/api/files/${jobId}/thumbnails/${encodeURIComponent(m.name)}.jpg" download>⬇ Thumbnail</a>
+      <pre id="meta_${m.name}"></pre>`;
+    box.appendChild(d);
+    fetch(`/api/metadata/${jobId}/${encodeURIComponent(m.name)}.txt`)
+      .then(r => r.text()).then(t => {
+        const el = document.getElementById('meta_' + m.name);
+        if (el) el.textContent = t;
+      });
+  }
+  document.getElementById('go').disabled = false;
+  document.getElementById('go2').disabled = false;
+}
+</script>
+</body>
+</html>

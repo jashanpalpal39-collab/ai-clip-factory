@@ -1,0 +1,7 @@
+flask>=3.0
+pillow>=10.0
+# optional, for local transcription fallback:
+# faster-whisper>=1.0
+# optional, for legacy cv2 editor (USE_CV2=1):
+# opencv-python>=4.8
+# numpy>=1.26

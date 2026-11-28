@@ -1,0 +1,7 @@
+Create these files in C:\New folder (one line each, no spaces):
+
+groq_key    -> your Groq API key (console.groq.com)     e.g. gsk_xxx
+gemini_key  -> your Gemini API key (aistudio.google.com) e.g. AIza... or AQ.xxx
+pexels_key  -> your Pexels API key (pexels.com/api, free) e.g. xxxxxxxxxxxxxxxx
+
+Then run:  python app.py   and open http://localhost:5000
