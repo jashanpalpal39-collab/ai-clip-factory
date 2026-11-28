@@ -31,6 +31,15 @@
 <h1>Phone Clipper</h1>
 <p class="sub">Upload a long video — get captioned 9:16 clips + titles + thumbnails.</p>
 
+<div class="card" id="keysCard">
+  <div style="font-weight:700;margin-bottom:6px">🔑 API Keys <span class="detail" style="font-weight:400">(free — paste once, saved on this device)</span></div>
+  <input type="text" id="k_groq" placeholder="Groq key (gsk_...) — transcription + AI" style="width:100%;padding:10px;margin-bottom:8px;border-radius:10px;border:1px solid #333;background:#12121a;color:#eee">
+  <input type="text" id="k_gemini" placeholder="Gemini key — face tracking" style="width:100%;padding:10px;margin-bottom:8px;border-radius:10px;border:1px solid #333;background:#12121a;color:#eee">
+  <input type="text" id="k_pexels" placeholder="Pexels key — B-roll (optional)" style="width:100%;padding:10px;margin-bottom:8px;border-radius:10px;border:1px solid #333;background:#12121a;color:#eee">
+  <button onclick="saveKeys()" style="background:#00a86b">Save Keys</button>
+  <div class="detail" id="keymsg" style="margin-top:6px"></div>
+</div>
+
 <div class="card" id="premiumCard" style="display:none;border:1px solid #fdcb6e">
   <div style="font-weight:700;color:#fdcb6e;margin-bottom:6px">🔒 Premium features locked</div>
   <div class="detail" style="margin-bottom:8px">Free: 3 clips, captions, jump cuts. Premium: 12 clips, blur/split layouts, face tracking, B-roll, ZIP, editing notes.</div>
@@ -69,6 +78,18 @@ fetch('/api/premium').then(r=>r.json()).then(j=>{
   const nc = document.getElementById('nclips');
   if (!IS_PREMIUM) { nc.max = 3; nc.value = 3; }
 }).catch(()=>{});
+
+async function saveKeys() {
+  const msg = document.getElementById('keymsg');
+  for (const n of ['groq','gemini','pexels']) {
+    const v = document.getElementById('k_'+n).value.trim();
+    if (v) {
+      const fd = new FormData(); fd.append('name', n+'_key'); fd.append('value', v);
+      await fetch('/api/setkey', {method:'POST', body:fd});
+    }
+  }
+  msg.textContent = 'Keys saved ✓'; msg.style.color = '#00cec9';
+}
 
 async function unlockPremium() {
   const k = document.getElementById('pkey').value.trim();

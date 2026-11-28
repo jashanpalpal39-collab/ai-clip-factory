@@ -70,6 +70,20 @@ def _notes():
     return premium.allow_notes(request.form.get("notes", ""))
 
 
+@app.route("/api/setkey", methods=["POST"])
+def setkey():
+    name = (request.form.get("name") or "").strip()
+    val = (request.form.get("value") or "").strip()
+    if name not in ("groq_key", "gemini_key", "pexels_key") or not val:
+        return jsonify({"error": "bad key name"}), 400
+    try:
+        with open(os.path.join(BASE_DIR, name), "w") as f:
+            f.write(val)
+        return jsonify({"ok": True})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
 @app.route("/api/premium")
 def premium_status():
     return jsonify({"premium": premium.is_premium(), "features": premium.LOCKED_FEATURES})
