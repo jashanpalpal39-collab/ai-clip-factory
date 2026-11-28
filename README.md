@@ -1,10 +1,23 @@
-# AI Clip Factory — free AI clipper
+# ⚡ AI Clip Factory — free AI clipper
 
-Turn long videos into captioned 9:16 shorts with AI-picked moments, titles, hooks, thumbnails — runs **100% locally** on your PC or Android phone. No subscription, no server.
+**Turn any long video into viral 9:16 shorts — automatically.** AI picks the best moments, edits them like a pro, writes titles/hooks/descriptions, and generates thumbnails. Runs **100% locally** — no subscription, no watermark, no server.
 
-![pipeline](https://img.shields.io/badge/AI-Groq%20%2B%20Gemini-purple) ![python](https://img.shields.io/badge/python-3.10%2B-blue)
+![Windows](https://img.shields.io/badge/Windows-app-blue) ![Android](https://img.shields.io/badge/Android-Termux-green) ![License](https://img.shields.io/badge/license-MIT-yellow)
 
-## Features
+## 🎬 See it in action
+
+Upload a podcast/interview/vlog → get back:
+
+- ✂️ **AI-picked clips** — the AI director chooses the most engaging moments and decides each clip's length
+- 🎙️ **Karaoke captions** — the spoken word highlights in real time
+- 🔍 **Face-tracking & split-screen** — camera follows speakers; two-person podcasts get side-by-side layout
+- ✂️ **Jump cuts** — dead air removed automatically
+- 🎨 **3 layouts** — face-crop, blurred background, or split-screen (AI chooses per clip)
+- 🎬 **B-roll** — stock footage overlays at the right moments
+- 📝 **Full metadata** — titles, hooks, descriptions, hashtags, thumbnail text + images
+- 🔢 **Virality score** — every clip rated 1–100
+
+## ⬇️ Download the app (Windows)
 
 - **AI clip selection** — Groq/Gemini LLM reads the transcript and picks the best moments, decides clip length, cuts on sentence boundaries
 - **Editing director** — detects podcast / interview / solo / gaming, applies face-tracking crop, two-person split-screen, or blurred background
