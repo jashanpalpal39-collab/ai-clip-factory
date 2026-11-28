@@ -284,19 +284,25 @@ def gemini_select(segments, max_clips=6, notes=""):
     if len(transcript) > 90000:
         transcript = transcript[:90000]
     prompt = SELECT_PROMPT.format(max_clips=max_clips, transcript=transcript, notes=notes or "none")
-    url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=" + key
-    body = json.dumps({
-        "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {"response_mime_type": "application/json", "temperature": 0.4},
-    }).encode()
-    req = urllib.request.Request(url, data=body, headers={
-        "Content-Type": "application/json",
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
-    }, method="POST")
-    with urllib.request.urlopen(req, timeout=180) as resp:
-        data = json.loads(resp.read().decode())
-    text = data["candidates"][0]["content"]["parts"][0]["text"]
-    return _parse_clip_json(text, segments, max_clips)
+    last_err = None
+    for model in ("gemini-3-flash-preview", "gemini-3.8-flash", "gemini-3-pro-preview"):
+        url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + key
+        body = json.dumps({
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {"response_mime_type": "application/json", "temperature": 0.4},
+        }).encode()
+        req = urllib.request.Request(url, data=body, headers={
+            "Content-Type": "application/json",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+        }, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=180) as resp:
+                data = json.loads(resp.read().decode())
+            text = data["candidates"][0]["content"]["parts"][0]["text"]
+            return _parse_clip_json(text, segments, max_clips)
+        except Exception as e:
+            last_err = e
+    raise last_err
 
 
 SELECT_PROMPT = (
@@ -401,26 +407,32 @@ def groq_select(segments, max_clips=6, notes=""):
     if len(transcript) > 90000:
         transcript = transcript[:90000]
     prompt = SELECT_PROMPT.format(max_clips=max_clips, transcript=transcript, notes=notes or "none")
-    body = json.dumps({
-        "model": "qwen/qwen3.8-27b",
-        "messages": [{"role": "user", "content": prompt}],
-        "temperature": 0.4,
-        "max_tokens": 4096,
-        "response_format": {"type": "json_object"},
-    }).encode()
-    req = urllib.request.Request(
-        "https://api.groq.com/openai/v1/chat/completions",
-        data=body,
-        headers={
-            "Authorization": "Bearer " + key,
-            "Content-Type": "application/json",
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
-        },
-        method="POST")
-    with urllib.request.urlopen(req, timeout=180) as resp:
-        data = json.loads(resp.read().decode())
-    text = data["choices"][0]["message"]["content"]
-    return _parse_clip_json(text, segments, max_clips)
+    last_err = None
+    for model in ("qwen/qwen3.8-27b", "llama-3.3-70b-versatile", "meta-llama/llama-4-scout-17b-16e-instruct", "openai/gpt-oss-120b"):
+        body = json.dumps({
+            "model": model,
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": 0.4,
+            "max_tokens": 4096,
+            "response_format": {"type": "json_object"},
+        }).encode()
+        req = urllib.request.Request(
+            "https://api.groq.com/openai/v1/chat/completions",
+            data=body,
+            headers={
+                "Authorization": "Bearer " + key,
+                "Content-Type": "application/json",
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+            },
+            method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=180) as resp:
+                data = json.loads(resp.read().decode())
+            text = data["choices"][0]["message"]["content"]
+            return _parse_clip_json(text, segments, max_clips)
+        except Exception as e:
+            last_err = e
+    raise last_err
 
 
 def process_job(job_id, src_path, job, notes="", num_clips=None):
